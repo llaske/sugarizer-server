@@ -32,7 +32,7 @@
 		"qrcode": "^1.4.4",
 		"streamifier": "^0.1.1",
 		"superagent": "^5.2.2",
-		"ws": "^8.21.3"
+		"ws": "^8.23.0"
 	},
 	"devDependencies": {
 		"@babel/traverse": ">=7.23.2",
