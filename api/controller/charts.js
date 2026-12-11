@@ -1,4 +1,5 @@
 // stats handling
+var regex = require('./utils/regex');
 var mongo = require('mongodb');
 
 var chartsCollection;
@@ -534,7 +535,7 @@ function addQuery(filter, params, query, default_val) {
 	if (typeof params[filter] != "undefined" && typeof params[filter] === "string") {
 		if (filter == "q") {
 			query["title"] = {
-				$regex: new RegExp(params[filter], "i")
+				$regex: new RegExp(regex.escape(params[filter]), "i")
 			};
 		} else if (filter == "hidden") {
 			if (params["hidden"] == "false") {
@@ -546,7 +547,7 @@ function addQuery(filter, params, query, default_val) {
 			}
 		} else {
 			query[filter] = {
-				$regex: new RegExp("^" + params[filter] + "$", "i")
+				$regex: new RegExp("^" + regex.escape(params[filter]) + "$", "i")
 			};
 		}
 	} else {

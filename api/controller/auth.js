@@ -1,3 +1,4 @@
+var regex = require('./utils/regex');
 var jwt = require('jwt-simple'),
 	users = require('./users.js'),
 	mongo = require('mongodb'),
@@ -70,10 +71,10 @@ exports.login = function(req, res) {
 	var password = user.password || '';
 	var query = {
 		'name': {
-			$regex: new RegExp("^" + name + "$", "i")
+			$regex: new RegExp("^" + regex.escape(name) + "$", "i")
 		},
 		'password': {
-			$regex: new RegExp("^" + password + "$", "i")
+			$regex: new RegExp("^" + regex.escape(password) + "$", "i")
 		}
 	};
 
@@ -82,14 +83,14 @@ exports.login = function(req, res) {
 		user.role.forEach(function(rl) {
 			query.$or.push({
 				role: {
-					$regex: new RegExp("^" + rl + "$", "i")
+					$regex: new RegExp("^" + regex.escape(rl) + "$", "i")
 				}
 			});
 		});
 	} else if (user.role) {
 		var role = user.role || 'student';
 		query.role = {
-			$regex: new RegExp("^" + role + "$", "i")
+			$regex: new RegExp("^" + regex.escape(role) + "$", "i")
 		};
 	} else {
 		query['$or'] = [
@@ -283,7 +284,7 @@ exports.signup = function(req, res) {
 function validateUsername(name, callback) {
 	users.getAllUsers({
 		'name': {
-			$regex: new RegExp("^" + name + "$", "i")
+			$regex: new RegExp("^" + regex.escape(name) + "$", "i")
 		}
 	}, {}, function(users) {
 		if (users.length > 0) {

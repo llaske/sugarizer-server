@@ -1,5 +1,6 @@
 // stats handling
 
+var regex = require('./utils/regex');
 var common = require('../../dashboard/helper/common');
 
 var isActive = true;
@@ -248,7 +249,7 @@ function addQuery(filter, params, query, default_val) {
 			query['client_type'] = params[filter];
 		} else {
 			query[filter] = {
-				$regex: new RegExp("^" + params[filter] + "$", "i")
+				$regex: new RegExp("^" + regex.escape(params[filter]) + "$", "i")
 			};
 		}
 	} else {
