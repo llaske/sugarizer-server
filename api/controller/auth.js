@@ -387,7 +387,8 @@ function genToken(user, age, partial) {
 	var expires = expiresIn(age);
 	var token = jwt.encode({
 		partial: partial,
-		exp: expires
+		exp: expires,
+		sub: user._id.toString()
 	}, secret);
 
 	return {
