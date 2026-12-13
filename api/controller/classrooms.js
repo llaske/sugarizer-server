@@ -1,5 +1,6 @@
 // classrooms handling
 
+var regex = require('./utils/regex');
 var mongo = require("mongodb"),
 	users = require("./users");
 
@@ -70,7 +71,7 @@ exports.addClassroom = function(req, res) {
 
 		//count data
 		collection.countDocuments({
-			'name': new RegExp("^" + classroom.name + "$", "i")
+			'name': new RegExp("^" + regex.escape(classroom.name) + "$", "i")
 		}, function(err, count) {
 			if (count == 0) {
 				// store
@@ -481,7 +482,7 @@ exports.updateClassroom = function(req, res) {
 			'_id': {
 				$ne: new mongo.ObjectID(classid)
 			},
-			'name': new RegExp("^" + classroom.name + "$", "i")
+			'name': new RegExp("^" + regex.escape(classroom.name) + "$", "i")
 		}, function(err, count) {
 			if (count == 0) {
 				//update the classroom
@@ -580,11 +581,11 @@ function addQuery(filter, params, query, default_val) {
 	) {
 		if (filter == "q") {
 			query["name"] = {
-				$regex: new RegExp(params[filter], "i")
+				$regex: new RegExp(regex.escape(params[filter]), "i")
 			};
 		} else {
 			query[filter] = {
-				$regex: new RegExp("^" + params[filter] + "$", "i")
+				$regex: new RegExp("^" + regex.escape(params[filter]) + "$", "i")
 			};
 		}
 	} else {
