@@ -371,7 +371,7 @@ exports.checkAdminOrLocal = function(req, res, next) {
 			'code': 19
 		});
 	}
-	var ip = common.getClientIP(req);
+	var ip = common.getLocalCheckIP(req);
 	var serverIp = common.getServerIP();
 	if (whishedRole == 'admin' && serverIp.indexOf(ip) == -1) {
 		return res.status(401).send({
