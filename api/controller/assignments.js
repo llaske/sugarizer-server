@@ -1,5 +1,6 @@
 //assignments handling 
 
+var regex = require('./utils/regex');
 var mongo = require('mongodb');
 var journal = require('./journal');
 var common = require('./utils/common');
@@ -1053,11 +1054,11 @@ function addQuery(filter, params, query, default_val) {
 	) {
 		if (filter == "name") {
 			query["name"] = {
-				$regex: new RegExp(params[filter], "i")
+				$regex: new RegExp(regex.escape(params[filter]), "i")
 			};
 		} else if (filter == "buddy_Name") {
 			query["buddy_name"] = {
-				$regex: new RegExp(params[filter], "i")
+				$regex: new RegExp(regex.escape(params[filter]), "i")
 			};
 		} else if (filter == "isAssigned") {
 			if (params[filter] == "true") {
@@ -1094,7 +1095,7 @@ function addQuery(filter, params, query, default_val) {
 			};
 		} else {
 			query[filter] = {
-				$regex: new RegExp("^" + params[filter] + "$", "i")
+				$regex: new RegExp("^" + regex.escape(params[filter]) + "$", "i")
 			};
 		}
 	} else {

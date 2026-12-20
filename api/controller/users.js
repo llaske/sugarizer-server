@@ -1,5 +1,6 @@
 // User handling
 
+var regex = require('./utils/regex');
 var mongo = require('mongodb'),
 	journal = require('./journal'),
 	otplib = require('otplib'),
@@ -566,7 +567,7 @@ function addQuery(filter, params, query, default_val) {
 
 		if (filter == 'q') {
 			query['name'] = {
-				$regex: new RegExp(params[filter], "i")
+				$regex: new RegExp(regex.escape(params[filter]), "i")
 			};
 		} else if (filter == 'classid') {
 			query['_id'] = {
@@ -590,12 +591,12 @@ function addQuery(filter, params, query, default_val) {
 				];
 			} else if (params[filter] != 'all') {
 				query[filter] = {
-					$regex: new RegExp("^" + params[filter] + "$", "i")
+					$regex: new RegExp("^" + regex.escape(params[filter]) + "$", "i")
 				};
 			} 
 		} else {
 			query[filter] = {
-				$regex: new RegExp("^" + params[filter] + "$", "i")
+				$regex: new RegExp("^" + regex.escape(params[filter]) + "$", "i")
 			};
 		}
 	} else {
@@ -715,7 +716,7 @@ exports.addUser = function(req, res) {
 
 	//check if user already exist
 	exports.getAllUsers({
-		'name': new RegExp("^" + user.name + "$", "i")
+		'name': new RegExp("^" + regex.escape(user.name) + "$", "i")
 	}, {}, function(item) {
 		if (item.length == 0) {
 			//create user based on role
@@ -885,7 +886,7 @@ exports.updateUser = function(req, res) {
 			'_id': {
 				$ne: new mongo.ObjectID(uid)
 			},
-			'name': new RegExp("^" + user.name + "$", "i")
+			'name': new RegExp("^" + regex.escape(user.name) + "$", "i")
 		}, {}, function(item) {
 			if (item.length == 0) {
 
