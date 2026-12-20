@@ -81,6 +81,19 @@ exports.getClientIP = function(req) {
 		req.connection.socket.remoteAddress;
 };
 
+// IP used to check that a request comes from the server itself.
+// Proxy headers are only trusted when the connection comes from a local proxy.
+exports.getLocalCheckIP = function(req) {
+	var ip = (req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+	if (ip == '127.0.0.1' || ip == '::1') {
+		// The local proxy adds the client address at the end of X-Forwarded-For
+		var forwarded = req.headers['x-real-ip'] || (req.headers['x-forwarded-for'] || '').split(',').pop().trim();
+		if (forwarded) {
+			return forwarded;
+		}
+	}
+	return ip;
+};
 
 exports.getServerIP = function() {
 
