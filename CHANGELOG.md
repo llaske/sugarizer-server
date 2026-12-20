@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.
 ### Fixed
 - Login builds its regular expressions from unescaped user input #430
 - Access token is not tied to the user it was issued for #431
+- More secure IP check for the local-only admin signup #432
 
 ## [1.6.0] - 2026-10-19
 ### Added
