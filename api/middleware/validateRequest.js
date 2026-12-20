@@ -23,6 +23,14 @@ module.exports = function (partialAccess) {
 					});
 				}
 
+				// The token must belong to the user given in x-key (older tokens without sub expire on their own)
+				if (decoded.sub && decoded.sub !== String(key)) {
+					return res.status(401).send({
+						'error': "Invalid User",
+						'code': 4
+					});
+				}
+
 				if (partialAccess === false && decoded.partial === true) {
 					return res.status(401).send({
 						'error': "Unauthorized request, user not fully verified",
