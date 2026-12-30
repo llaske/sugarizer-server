@@ -6,7 +6,9 @@ module.exports = function exportAssignment(req, res) {
 	var resultAssignments = [];
 	var status = req.query.status;
 	var user = req.query.user;
-	var q = {};
+	var q = {
+		assignmentId: req.params.assignmentId
+	};
 	if (status) q['Delivered'] = status === 'true' ? true : false ;
 	if (user) {
 		q['buddy_name'] = user;
@@ -53,7 +55,7 @@ module.exports = function exportAssignment(req, res) {
 		return assign;
 	}
 	superagent
-		.get(common.getAPIUrl(req) + 'api/v1/assignments/deliveries/' + req.params.assignmentId)
+		.get(common.getAPIUrl(req) + 'api/v1/assignments/deliveries')
 		.set(common.getHeaders(req))
 		.query(q)
 		.end(function (error, response) {

@@ -46,6 +46,10 @@
   cursor: pointer;
 }
 
+#recent-deliveries-table tr{
+  cursor: pointer;
+}
+
 .highlight {
   background-color: #FFEB3B;
   padding: 3px 6px;

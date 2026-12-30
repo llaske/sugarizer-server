@@ -572,6 +572,116 @@ describe('Assignments', () => {
         });
     });
 
+    // get deliveries ---GET /api/v1/assignments/deliveries---
+    describe('/GET deliveries assignments', () => {
+        it('it should return 401 on invalid assignmentId query param', (done) => {
+            chai.request(server)
+                .get('/api/v1/assignments/deliveries?assignmentId=invalid')
+                .set('x-access-token', fake.teacher1.token)
+                .set('x-key', fake.teacher1.user._id)
+                .end((err, res) => {
+                    res.should.have.status(401);
+                    res.body.code.should.be.eql(35);
+                    done();
+                });
+        });
+
+        it('it should return 401 on invalid assignmentId route param', (done) => {
+            chai.request(server)
+                .get('/api/v1/assignments/deliveries/invalid')
+                .set('x-access-token', fake.teacher1.token)
+                .set('x-key', fake.teacher1.user._id)
+                .end((err, res) => {
+                    res.should.have.status(401);
+                    res.body.code.should.be.eql(35);
+                    done();
+                });
+        });
+
+        it('it should forbid another teacher from accessing deliveries of an assignment they did not create', (done) => {
+            chai.request(server)
+                .get('/api/v1/assignments/deliveries?assignmentId=' + fake.assignment1._id)
+                .set('x-access-token', fake.teacher2.token)
+                .set('x-key', fake.teacher2.user._id)
+                .end((err, res) => {
+                    res.should.have.status(401);
+                    res.body.code.should.be.eql(19);
+                    done();
+                });
+        });
+
+        it('it should return only deliveries belonging to the requesting teacher when no assignmentId is given', (done) => {
+            chai.request(server)
+                .get('/api/v1/assignments/deliveries')
+                .set('x-access-token', fake.teacher2.token)
+                .set('x-key', fake.teacher2.user._id)
+                .end((err, res) => {
+                    res.should.have.status(200);
+                    res.body.deliveries.should.be.an('array').that.is.empty;
+                    res.body.total.should.be.eql(0);
+                    done();
+                });
+        });
+
+        it('it should get all deliveries for teacher1 without assignmentId filter', (done) => {
+            chai.request(server)
+                .get('/api/v1/assignments/deliveries?Delivered=true&sort=-submissionDate&limit=5')
+                .set('x-access-token', fake.teacher1.token)
+                .set('x-key', fake.teacher1.user._id)
+                .end((err, res) => {
+                    res.should.have.status(200);
+                    res.body.deliveries.should.be.an('array');
+                    res.body.deliveries.length.should.be.above(0);
+                    res.body.sort.should.be.eql('submissionDate(desc)');
+                    let prevDate = Infinity;
+                    for (var i = 0; i < res.body.deliveries.length; i++) {
+                        var meta = res.body.deliveries[i].content[0].metadata;
+                        meta.isSubmitted.should.be.eql(true);
+                        if (meta.submissionDate !== null && meta.submissionDate !== undefined) {
+                            meta.submissionDate.should.be.at.most(prevDate);
+                            prevDate = meta.submissionDate;
+                        }
+                    }
+                    done();
+                });
+        });
+
+        it('it should filter deliveries by assignmentId query param and backward-compatible route param', (done) => {
+            chai.request(server)
+                .get('/api/v1/assignments/deliveries?assignmentId=' + fake.assignment1._id)
+                .set('x-access-token', fake.teacher1.token)
+                .set('x-key', fake.teacher1.user._id)
+                .end((err, res) => {
+                    res.should.have.status(200);
+                    res.body.deliveries.should.be.an('array');
+                    res.body.deliveries.length.should.be.above(0);
+                    res.body.deliveries[0].content[0].metadata.assignmentId.should.be.eql(fake.assignment1._id);
+                    chai.request(server)
+                        .get('/api/v1/assignments/deliveries/' + fake.assignment1._id)
+                        .set('x-access-token', fake.teacher1.token)
+                        .set('x-key', fake.teacher1.user._id)
+                        .end((err2, res2) => {
+                            res2.should.have.status(200);
+                            res2.body.deliveries.length.should.be.eql(res.body.deliveries.length);
+                            done();
+                        });
+                });
+        });
+
+        it('it should allow admin to get all deliveries', (done) => {
+            chai.request(server)
+                .get('/api/v1/assignments/deliveries?Delivered=true')
+                .set('x-access-token', fake.admin.token)
+                .set('x-key', fake.admin.user._id)
+                .end((err, res) => {
+                    res.should.have.status(200);
+                    res.body.deliveries.should.be.an('array');
+                    res.body.deliveries.length.should.be.above(0);
+                    done();
+                });
+        });
+    });
+
     // return assignment ---GET/:id/return---
     describe('/GET/:id/return assignments', () => {
         it('it should do nothing on invalid assignment', (done) => {

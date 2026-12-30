@@ -20,7 +20,8 @@ exports.ini = function () {
 module.exports = function getAllDeliveries(req, res) {
 	common.reinitLocale(req);
 	var query = {
-		sort: '+buddy_name'
+		sort: '+buddy_name',
+		assignmentId: req.params.assignmentId
 	};
 
 	//get query params
@@ -46,7 +47,7 @@ module.exports = function getAllDeliveries(req, res) {
 			iconMap[activities[i].id] = '/' + activities[i].directory + '/' + activities[i].icon;
 		}
 		superagent
-			.get(common.getAPIUrl(req) + 'api/v1/assignments/deliveries/' + req.params.assignmentId)
+			.get(common.getAPIUrl(req) + 'api/v1/assignments/deliveries')
 			.set(common.getHeaders(req))
 			.query(query)
 			.end(function (error, response) {

@@ -316,6 +316,101 @@ exports.getRecentActivities = function(req, res) {
 	});
 };
 
+function escapeHtml(str) {
+	if (str === undefined || str === null) return '';
+	return String(str)
+		.replace(/&/g, '&amp;')
+		.replace(/</g, '&lt;')
+		.replace(/>/g, '&gt;')
+		.replace(/"/g, '&quot;')
+		.replace(/'/g, '&#39;');
+}
+
+function getIconUrl(hashList, metadata) {
+	var iconURL = hashList[metadata.activity] || '/public/img/application-x-generic.svg';
+	if (metadata.mimetype == "text/plain") {
+		iconURL = '/public/img/application-x-txt.svg';
+	} else if (metadata.mimetype == "application/pdf") {
+		iconURL = '/public/img/application-x-pdf.svg';
+	} else if (metadata.mimetype == "application/msword") {
+		iconURL = '/public/img/application-x-doc.svg';
+	} else if (metadata.mimetype == "application/vnd.oasis.opendocument.text") {
+		iconURL = '/public/img/application-x-odt.svg';
+	}
+	return iconURL;
+}
+
+exports.getRecentDeliveries = function(req, res) {
+	common.reinitLocale(req);
+	superagent
+		.get(common.getAPIUrl(req) + 'api/v1/assignments/deliveries')
+		.set(common.getHeaders(req))
+		.query({
+			Delivered: 'true',
+			sort: '-submissionDate',
+			limit: 5
+		})
+		.end(function (error, response) {
+			if (error || !response || response.statusCode !== 200 || !response.body || !Array.isArray(response.body.deliveries)) {
+				return res.status(response && response.statusCode ? response.statusCode : 500).json({
+					error: common.l10n.get('ErrorCode10'),
+					element: req.query.element,
+					graph: 'table'
+				});
+			}
+
+			var deliveries = response.body.deliveries;
+			if (deliveries.length === 0) {
+				return res.json({
+					data: '<tr><td colspan="5" class="text-center text-muted">' + escapeHtml(common.l10n.get('noRecentDeliveries')) + '</td></tr>',
+					element: req.query.element,
+					graph: 'table'
+				});
+			}
+
+			superagent
+				.get(common.getAPIUrl(req) + 'api/v1/activities/')
+				.set(common.getHeaders(req))
+				.end(function (actErr, actRes) {
+					var hashList = {};
+					if (!actErr && actRes && actRes.statusCode === 200 && Array.isArray(actRes.body)) {
+						for (var j = 0; j < actRes.body.length; j++) {
+							hashList[actRes.body[j].id] = '/' + actRes.body[j].directory + '/' + actRes.body[j].icon;
+						}
+					}
+
+					var data = '';
+					for (var i = 0; i < deliveries.length; i++) {
+						var entry = deliveries[i].content && deliveries[i].content[0];
+						if (!entry || !entry.metadata) continue;
+						var meta = entry.metadata;
+						var url = '/dashboard/assignments/deliveries/' + encodeURIComponent(meta.assignmentId);
+						var iconURL = getIconUrl(hashList, meta);
+						var buddyColor = meta.buddy_color || { stroke_color: '#005FE4', fill_color: '#FF2B34' };
+						var iconId = escapeHtml((entry.objectId || 'delivery') + i.toString());
+						var title = escapeHtml(meta.title || '');
+						var buddyName = escapeHtml(meta.buddy_name || '');
+						var ts = meta.submissionDate || meta.timestamp;
+
+						data += '<tr onclick="window.document.location=\'' + url + '\'">\
+										<td>' + (i + 1) + '</td>\
+										<td><div class="color" id="' + iconId + '"><div class="xo-icon"></div></div></td>\
+										<script>new icon().load("' + iconURL + '", ' + JSON.stringify(buddyColor) + ', "' + iconId + '")</script>\
+										<td title="' + title + '">' + title + '</td>\
+										<td title="' + buddyName + '">' + buddyName + '</td>\
+										<td class="text-muted">' + (ts ? moment(ts).calendar() : '') + '</td>\
+								</tr>';
+					}
+
+					return res.json({
+						data: data,
+						element: req.query.element,
+						graph: 'table'
+					});
+				});
+		});
+};
+
 function getAllEntriesList(req, res, callback) {
 
 	//entries

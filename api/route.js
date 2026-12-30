@@ -74,6 +74,7 @@ module.exports = function (app, ini, db) {
 
 	//Register Assignments APIs
 	app.get("/api/v1/assignments", auth.allowedRoles([Admin, Teacher]), assignments.findAll);
+	app.get("/api/v1/assignments/deliveries", auth.allowedRoles([Admin, Teacher]), assignments.findAllDeliveries);
 	app.get("/api/v1/assignments/deliveries/:assignmentId", auth.allowedRoles([Admin, Teacher]), assignments.findAllDeliveries);
 	app.get("/api/v1/assignments/:assignmentId", auth.allowedRoles([Admin, Teacher]), assignments.findById);
 	app.post("/api/v1/assignments/", auth.allowedRoles([Admin, Teacher]), assignments.addAssignment);
