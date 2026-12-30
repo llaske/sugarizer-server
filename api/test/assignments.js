@@ -623,29 +623,6 @@ describe('Assignments', () => {
                 });
         });
 
-        it('it should get all deliveries for teacher1 without assignmentId filter', (done) => {
-            chai.request(server)
-                .get('/api/v1/assignments/deliveries?Delivered=true&sort=-submissionDate&limit=5')
-                .set('x-access-token', fake.teacher1.token)
-                .set('x-key', fake.teacher1.user._id)
-                .end((err, res) => {
-                    res.should.have.status(200);
-                    res.body.deliveries.should.be.an('array');
-                    res.body.deliveries.length.should.be.above(0);
-                    res.body.sort.should.be.eql('submissionDate(desc)');
-                    let prevDate = Infinity;
-                    for (var i = 0; i < res.body.deliveries.length; i++) {
-                        var meta = res.body.deliveries[i].content[0].metadata;
-                        meta.isSubmitted.should.be.eql(true);
-                        if (meta.submissionDate !== null && meta.submissionDate !== undefined) {
-                            meta.submissionDate.should.be.at.most(prevDate);
-                            prevDate = meta.submissionDate;
-                        }
-                    }
-                    done();
-                });
-        });
-
         it('it should filter deliveries by assignmentId query param and backward-compatible route param', (done) => {
             chai.request(server)
                 .get('/api/v1/assignments/deliveries?assignmentId=' + fake.assignment1._id)
@@ -656,6 +633,7 @@ describe('Assignments', () => {
                     res.body.deliveries.should.be.an('array');
                     res.body.deliveries.length.should.be.above(0);
                     res.body.deliveries[0].content[0].metadata.assignmentId.should.be.eql(fake.assignment1._id);
+                    fake.realDeliveryOid = res.body.deliveries[0].content[0].objectId;
                     chai.request(server)
                         .get('/api/v1/assignments/deliveries/' + fake.assignment1._id)
                         .set('x-access-token', fake.teacher1.token)
@@ -665,6 +643,42 @@ describe('Assignments', () => {
                             res2.body.deliveries.length.should.be.eql(res.body.deliveries.length);
                             done();
                         });
+                });
+        });
+
+        it('it should get all submitted deliveries for teacher1 without assignmentId filter sorted by submissionDate desc', (done) => {
+            chai.request(server)
+                .put('/api/v1/assignments/deliveries/submit/' + fake.assignment1._id + '?oid=' + fake.realDeliveryOid)
+                .set('x-access-token', fake.teacher1.token)
+                .set('x-key', fake.teacher1.user._id)
+                .send({
+                    isSubmitted: true,
+                    submissionDate: new Date().getTime()
+                })
+                .end((submitErr, submitRes) => {
+                    submitRes.should.have.status(200);
+                    setTimeout(() => {
+                        chai.request(server)
+                            .get('/api/v1/assignments/deliveries?Delivered=true&sort=-submissionDate&limit=5')
+                            .set('x-access-token', fake.teacher1.token)
+                            .set('x-key', fake.teacher1.user._id)
+                            .end((err, res) => {
+                                res.should.have.status(200);
+                                res.body.deliveries.should.be.an('array');
+                                res.body.deliveries.length.should.be.above(0);
+                                res.body.sort.should.be.eql('submissionDate(desc)');
+                                let prevDate = Infinity;
+                                for (var i = 0; i < res.body.deliveries.length; i++) {
+                                    var meta = res.body.deliveries[i].content[0].metadata;
+                                    meta.isSubmitted.should.be.eql(true);
+                                    if (meta.submissionDate !== null && meta.submissionDate !== undefined) {
+                                        meta.submissionDate.should.be.at.most(prevDate);
+                                        prevDate = meta.submissionDate;
+                                    }
+                                }
+                                done();
+                            });
+                    }, 150);
                 });
         });
 
