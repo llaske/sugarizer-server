@@ -142,6 +142,36 @@
 						</div>
 					</div>
 				</div>
+				<div class="row">
+					<div class="col-md-6">
+						<div class="card" style="margin-top:0px;" id="recent-deliveries-table-parent">
+							<div class="card-content table-responsive">
+								<p class="title text-muted dashboard-table-title" data-l10n-id="RecentDeliveries">Recent Deliveries</p>
+								<table class="table table-hover dashboard-table" id="recent-deliveries-table">
+									<thead class="text-muted">
+										<tr>
+											<th>#</th>
+											<th data-l10n-id="icon">Icon</th>
+											<th data-l10n-id="activity">Activity</th>
+											<th data-l10n-id="username">Username</th>
+											<th data-l10n-id="timestamp">Timestamp</th>
+										</tr>
+									</thead>
+									<tbody>
+										<tr>
+											<td colspan="5" class="text-center text-muted" data-l10n-id="loading">Loading...</td>
+										</tr>
+									</tbody>
+								</table>
+							</div>
+							<div class="card-footer">
+								<div class="stats">
+									<a class="pointer" onclick="jumpTo('/dashboard/assignments')" data-l10n-id="viewAllAssignments">View all assignments</a>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
 			</div>
 		</div>
 	</div>
@@ -152,6 +182,7 @@
 <script>createGraph('top-activities', 'top-activities-chart');</script>
 <script>createTable('recent-activities', 'recent-activities-table');</script>
 <script>createTable('recent-students', 'recent-students-table');</script>
+<script>createTable('recent-deliveries', 'recent-deliveries-table');</script>
 <script>
 	var currTour = sugarizerTour("home", <% if (account.user && account.user.role=="admin") {"admin"} else {"teacher"} %>);
 	if (!currTour.isFinished()) currTour.start();

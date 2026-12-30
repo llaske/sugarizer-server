@@ -650,6 +650,10 @@ function createTable(type, element, route) {
 			element: element
 		}, function (response) {
 			$('#' + response.element + ' tbody').html(response.data);
+		}).fail(function () {
+			var errorMsg = (document.webL10n && document.webL10n.get('ErrorCode10')) || 'An error has occurred';
+			var colCount = $('#' + element + ' thead th').length || 5;
+			$('#' + element + ' tbody').html('<tr><td colspan="' + colCount + '" class="text-center text-danger">' + errorMsg + '</td></tr>');
 		});
 	});
 }

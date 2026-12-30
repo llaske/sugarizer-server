@@ -307,19 +307,23 @@ exports.findAll = function (req, res) {
 };
 
 /**
- * @api {get} api/v1/assignments/:id Get Deliveries
+ * @api {get} api/v1/assignments/deliveries Get Deliveries
  * @apiName GetDeliveries
  * @apiGroup Assignments
  * @apiVersion 1.5.0 
- * @apiDescription Get all deliveries for a specific assignment.
- * @apiParam {String} id Assignment id.
+ * @apiDescription Get all deliveries, optionally filtered by assignment, student, or delivery status, and sorted by field.
+ * @apiParam {String} [assignmentId] Assignment id to filter <code>e.g. assignmentId=63275962bcb501f02468148f</code>
  * @apiParam {String} [buddy_name] Buddy name to filter <code>e.g. buddy_name=Nikhil</code>
  * @apiParam {Boolean} [Delivered] To get only assignments already delivered <code>e.g. Delivered=true</code>
+ * @apiParam {String} [sort=+buddy_name] Order results by field (prefix with <code>+</code> or <code>-</code>), e.g. <code>-submissionDate</code>, <code>-timestamp</code>, <code>+buddy_name</code>
+ * @apiParam {Number} [limit=10] Maximum number of deliveries to return
+ * @apiParam {Number} [offset=0] Number of deliveries to skip
  *
  * @apiExample Example usage:
- *      "/api/v1/assignments/630b460e43225439163b8d3b"
- *      "/api/v1/assignments/630b460e43225439163b8d3b?buddy_name=Nikhil"
- *      "/api/v1/assignments/630b460e43225439163b8d3b?Delivered=true"
+ *      "/api/v1/assignments/deliveries"
+ *      "/api/v1/assignments/deliveries?assignmentId=630b460e43225439163b8d3b"
+ *      "/api/v1/assignments/deliveries?assignmentId=630b460e43225439163b8d3b&buddy_name=Nikhil"
+ *      "/api/v1/assignments/deliveries?Delivered=true&sort=-submissionDate&limit=5"
  *  
  * @apiSuccess {Object[]} deliveries List of deliveries.
  * @apiSuccess {String} _id Journal id.
@@ -406,79 +410,162 @@ exports.findAll = function (req, res) {
  *       "links": {}
  *      }
 **/
+// Resolve assignment IDs a user is authorized to view deliveries for.
+// Returns null for admins when no assignmentId filter is given (meaning all assignments),
+// or an array of allowed assignmentId strings.
+function resolveAuthorizedAssignmentIds(req, assignmentId, callback) {
+	if (!req.user || req.user.role !== "teacher") {
+		return callback(null, assignmentId ? [assignmentId] : null);
+	}
+	db.collection(assignmentCollection, function (err, collection) {
+		if (err) {
+			return callback({ status: 500, error: "An error has occurred", code: 10 });
+		}
+		if (assignmentId) {
+			collection.findOne({ _id: new mongo.ObjectID(assignmentId) }, { projection: { created_by: 1 } }, function (err, assignment) {
+				if (err) {
+					return callback({ status: 500, error: "An error has occurred", code: 10 });
+				}
+				if (!assignment) {
+					return callback(null, []);
+				}
+				if (!assignment.created_by || assignment.created_by.toString() !== req.user._id.toString()) {
+					return callback({ status: 401, error: "You don't have permission to perform this action", code: 19 });
+				}
+				return callback(null, [assignmentId]);
+			});
+		} else {
+			collection.find({
+				created_by: { $in: [new mongo.ObjectID(req.user._id), req.user._id.toString()] }
+			}, { projection: { _id: 1 } }).toArray(function (err, items) {
+				if (err) {
+					return callback({ status: 500, error: "An error has occurred", code: 10 });
+				}
+				var ids = items.map(function (item) {
+					return item._id.toString();
+				});
+				return callback(null, ids);
+			});
+		}
+	});
+}
+
+// Map sort query parameter to journal content metadata field for deliveries aggregation
+function getDeliverySortField(sortField) {
+	if (sortField === "submissionDate") {
+		return "content.metadata.submissionDate";
+	} else if (sortField === "timestamp") {
+		return "content.metadata.timestamp";
+	} else if (sortField === "title") {
+		return "content.metadata.title";
+	}
+	return "content.metadata.buddy_name";
+}
+
 //find all deliveries
 exports.findAllDeliveries = function (req, res) {
-	var assignmentId = req.params.assignmentId;
+	var assignmentId = req.params.assignmentId || req.query.assignmentId;
 	//validate
-	if (!mongo.ObjectID.isValid(assignmentId)) {
+	if (assignmentId && !mongo.ObjectID.isValid(assignmentId)) {
 		return res.status(401).send({
 			'error': "Invalid assignment id",
 			'code': 35
 		});
 	}
-	//find all deliveries with filters and pagination
-	var query = {"metadata.assignmentId": assignmentId};
-	query = addQuery("buddy_name", req.query, query);
-	query = addQuery("Delivered", req.query, query);
-	db.collection(journalCollection, function (err, collection) {
-		//count
-		collection.countDocuments(query, function (err, count) {
-			var params = JSON.parse(JSON.stringify(req.query));
-			var route = req.route.path;
-			var options = getOptions(req, count, "+buddy_name");
-			//find all entries which matches with assignment id using aggregation
+
+	resolveAuthorizedAssignmentIds(req, assignmentId, function (authErr, allowedIds) {
+		if (authErr) {
+			return res.status(authErr.status).send({
+				'error': authErr.error,
+				'code': authErr.code
+			});
+		}
+
+		var params = JSON.parse(JSON.stringify(req.query));
+		var route = req.route.path;
+		var options = getOptions(req, 0, "+buddy_name");
+
+		if (allowedIds !== null && allowedIds.length === 0) {
+			return res.status(200).send({
+				'deliveries': [],
+				'offset': options.skip,
+				'limit': options.limit,
+				'total': 0,
+				'sort': options.sort[0][0] + "(" + options.sort[0][1] + ")",
+				'links': {}
+			});
+		}
+
+		//find all deliveries with filters and pagination
+		var elemMatchQuery = {};
+		if (allowedIds !== null) {
+			elemMatchQuery["metadata.assignmentId"] = allowedIds.length === 1 ? allowedIds[0] : { $in: allowedIds };
+		} else {
+			elemMatchQuery["metadata.assignmentId"] = { $exists: true, $ne: null };
+		}
+		elemMatchQuery = addQuery("buddy_name", req.query, elemMatchQuery);
+		elemMatchQuery = addQuery("Delivered", req.query, elemMatchQuery);
+
+		var contentMatchQuery = {};
+		for (var key in elemMatchQuery) {
+			if (Object.prototype.hasOwnProperty.call(elemMatchQuery, key)) {
+				contentMatchQuery["content." + key] = elemMatchQuery[key];
+			}
+		}
+
+		var sortObj = {};
+		var sortField = getDeliverySortField(options.sort[0][0]);
+		sortObj[sortField] = options.sort[0][1] === "desc" ? -1 : 1;
+
+		db.collection(journalCollection, function (err, collection) {
+			if (err) {
+				return res.status(500).send({
+					'error': "An error has occurred",
+					'code': 10
+				});
+			}
 			collection.aggregate([
 				{
-					$match: {content: {$elemMatch: query}},
+					$match: { content: { $elemMatch: elemMatchQuery } }
+				},
+				{
+					$unwind: "$content"
+				},
+				{
+					$match: contentMatchQuery
+				},
+				{
+					$sort: sortObj
 				},
 				{
 					$project: {
 						_id: 1,
-						content: {
-							$filter: {
-								input: "$content",
-								as: "item",
-								cond: { $eq: ["$$item.metadata.assignmentId", assignmentId] },
-							}
-						}
-					}
-				},
-				{
-					$sort: {
-						"content.metadata.buddy_name": 1
+						content: ["$content"]
 					}
 				}
-			], function(err, deliveries) {
+			]).toArray(function (err, all) {
 				if (err) {
 					return res.status(500).send({
 						'error': "An error has occurred",
 						'code': 10
 					});
 				}
-				deliveries.get(function(err, all){
-					var length = all.length;
-					if (options.skip) {
-						deliveries.skip(options.skip);
+				var length = all.length;
+				var end = options.limit ? options.skip + options.limit : undefined;
+				var items = all.slice(options.skip, end);
+				options.total = length;
+				var data = {
+					'deliveries': items,
+					'offset': options.skip,
+					'limit': options.limit,
+					'total': options.total,
+					'sort': options.sort[0][0] + "(" + options.sort[0][1] + ")",
+					'links': {
+						prev_page: (options.skip - options.limit >= 0) ? formPaginatedUrl(route, params, options.skip - options.limit, options.limit) : undefined,
+						next_page: (options.skip + options.limit < options.total) ? formPaginatedUrl(route, params, options.skip + options.limit, options.limit) : undefined
 					}
-					if (options.limit) {
-						deliveries.limit(options.limit);
-					}
-					deliveries.toArray(function (err, items) {
-						options.total = length;
-						var data = {
-							'deliveries': items,
-							'offset': options.skip,
-							'limit': options.limit,
-							'total': options.total,
-							'sort': options.sort[0][0] + "(" + options.sort[0][1] + ")",
-							'links': {
-								prev_page: (options.skip - options.limit >= 0) ? formPaginatedUrl(route, params, options.skip - options.limit, options.limit) : undefined,
-								next_page: (options.skip + options.limit < options.total) ? formPaginatedUrl(route, params, options.skip + options.limit, options.limit) : undefined
-							}
-						};
-						return res.status(200).send(data);
-					});
-				});
+				};
+				return res.status(200).send(data);
 			});
 		});
 	});
@@ -1058,6 +1145,10 @@ function addQuery(filter, params, query, default_val) {
 		} else if (filter == "buddy_Name") {
 			query["buddy_name"] = {
 				$regex: new RegExp(params[filter], "i")
+			};
+		} else if (filter == "buddy_name") {
+			query["metadata.buddy_name"] = {
+				$regex: new RegExp("^" + params[filter] + "$", "i")
 			};
 		} else if (filter == "isAssigned") {
 			if (params[filter] == "true") {

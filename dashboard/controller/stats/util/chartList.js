@@ -100,6 +100,13 @@ module.exports = function() {
 			key: "recent-activities",
 			url: "graph",
 			headers: ["", "icon", "activity", "username", "timestamp"]
+		},
+		{
+			type: "table",
+			description: "RecentDeliveries",
+			key: "recent-deliveries",
+			url: "graph",
+			headers: ["", "icon", "activity", "username", "timestamp"]
 		}
 	];
 
